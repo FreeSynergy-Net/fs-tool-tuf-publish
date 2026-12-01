@@ -31,6 +31,7 @@ pub fn generate_keys(
         .ok_or_else(|| PublishError("threshold must be 1..=number of root keys".to_owned()))?;
     private_files_possible("private-dir")?;
     std::fs::create_dir_all(dir).map_err(fail("create dir"))?;
+    refuse_existing(dir, root_keys)?;
     let rng = SystemRandom::new();
     let mut names: Vec<String> = (1..=root_keys).map(|i| format!("root-{i}")).collect();
     names.extend(["targets", "snapshot", "timestamp"].map(str::to_owned));
@@ -104,8 +105,37 @@ pub fn generate_keys(
         let signed = SignedRole::new(root.clone(), &KeyHolder::Root(root), &root_sources, &rng)
             .await
             .map_err(fail("sign root"))?;
-        std::fs::write(dir.join("root.json"), signed.buffer()).map_err(fail("write root.json"))
+        write_new(&dir.join("root.json"), signed.buffer(), 0o644).map_err(fail("write root.json"))
     })?
+}
+
+/// Refuses to touch a folder that already holds keys or a `root.json` (also a dangling symlink of that name): a second
+/// `generate` would replace the root of trust. Nothing is written before this check.
+fn refuse_existing(dir: &Path, root_keys: usize) -> Result<(), PublishError> {
+    let names = (1..=root_keys)
+        .map(|i| format!("root-{i}.pk8"))
+        .chain(["targets.pk8", "snapshot.pk8", "timestamp.pk8", "root.json"].map(str::to_owned));
+    for n in names {
+        if std::fs::symlink_metadata(dir.join(&n)).is_ok() {
+            return Err(PublishError(format!(
+                "{}: {n} already exists; generate never overwrites keys or root.json (use an empty folder)",
+                dir.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Creates `path` (`O_EXCL`: never overwrites, never follows a symlink) with `mode` on Unix and writes `bytes`.
+fn write_new(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
+    #[cfg(not(unix))]
+    let _ = mode;
+    options.open(path).and_then(|mut f| f.write_all(bytes))
 }
 
 /// Windows: private files are not ported (port open), so no key is written: the error is a code and a parameter, nothing is
@@ -122,18 +152,10 @@ fn private_files_possible(feature: &str) -> Result<(), PublishError> {
     }
 }
 
-/// Writes a private key readable by the owner only.
+/// Writes a new private key readable by the owner only (0600; never overwrites, never follows a symlink).
 #[cfg(unix)]
 fn write_secret(path: &Path, bytes: &[u8]) -> Result<(), PublishError> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    options.mode(0o600);
-    options
-        .open(path)
-        .and_then(|mut f| f.write_all(bytes))
-        .map_err(fail("write key"))
+    write_new(path, bytes, 0o600).map_err(fail("write key"))
 }
 
 /// Windows: no key is written (`unsupported-on-windows{private-file}`), never with plain options.
