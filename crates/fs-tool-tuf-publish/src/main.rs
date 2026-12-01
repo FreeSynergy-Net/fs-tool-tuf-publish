@@ -1,13 +1,14 @@
-//! `fs-packages-tuf-publish publish <dir> [--targets-days N] [--snapshot-days N] [--timestamp-days N]`
-//! `fs-packages-tuf-publish generate <dir> [--root-keys 3] [--threshold 2] [--root-days 365]`
+//! Pattern: Adapter – the command line in front of `publish` and `generate` (no logic of its own).
+//! `fs-tool-tuf-publish publish <dir> [--targets-days N] [--snapshot-days N] [--timestamp-days N]`
+//! `fs-tool-tuf-publish generate <dir> [--root-keys 3] [--threshold 2] [--root-days 365]`
 
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use fs_packages_tuf_publish::{Expiries, generate_keys, publish};
+use fs_tool_tuf_publish::{Expiries, generate_keys, publish};
 
-const USAGE: &str = "usage: fs-packages-tuf-publish publish <dir> [--targets-days N] [--snapshot-days N] [--timestamp-days N]\n       fs-packages-tuf-publish generate <dir> [--root-keys 3] [--threshold 2] [--root-days 365]";
+const USAGE: &str = "usage: fs-tool-tuf-publish publish <dir> [--targets-days N] [--snapshot-days N] [--timestamp-days N]\n       fs-tool-tuf-publish generate <dir> [--root-keys 3] [--threshold 2] [--root-days 365]";
 
 /// Value of `--name N` in `args`, or `default`.
 fn option(args: &[String], name: &str, default: u64) -> Result<u64, String> {

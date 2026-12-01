@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use fs_packages_tuf_publish::{Expiries, generate_keys, publish};
+use fs_tool_tuf_publish::{Expiries, generate_keys, publish};
 
 fn setup(catalog: &str) -> tempfile::TempDir {
     let tmp = tempfile::tempdir().unwrap();
@@ -12,9 +12,9 @@ fn setup(catalog: &str) -> tempfile::TempDir {
     tmp
 }
 
-fn read(dir: &Path) -> Result<Vec<u8>, fs_packages_tuf::TufError> {
+fn read(dir: &Path) -> Result<Vec<u8>, fs_lib_tuf::TufError> {
     let root = fs::read(dir.join("root.json")).unwrap();
-    fs_packages_tuf::read_target(
+    fs_lib_tuf::read_target(
         &root,
         &dir.join("tuf/metadata"),
         &dir.join("tuf/targets"),
@@ -41,7 +41,7 @@ fn an_expired_timestamp_is_refused() {
     std::thread::sleep(Duration::from_secs(3));
     assert!(matches!(
         read(tmp.path()),
-        Err(fs_packages_tuf::TufError::Metadata(_))
+        Err(fs_lib_tuf::TufError::Metadata(_))
     ));
 }
 
@@ -75,7 +75,7 @@ fn a_foreign_root_does_not_trust_the_published_repository() {
     let b = setup("<catalog/>");
     publish(a.path(), &Expiries::default()).unwrap();
     let root_b = fs::read(b.path().join("root.json")).unwrap();
-    let r = fs_packages_tuf::read_target(
+    let r = fs_lib_tuf::read_target(
         &root_b,
         &a.path().join("tuf/metadata"),
         &a.path().join("tuf/targets"),
